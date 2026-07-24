@@ -1,0 +1,391 @@
+{% extends 'user/base.html' %}
+{% load static %}
+
+{% block content %}
+
+<style>
+:root{
+    --primary:#a97c72;
+    --secondary:#f7ebe7;
+    --dark:#473a36;
+    --light:#fff;
+}
+
+.ai-banner{
+    background:linear-gradient(135deg,#fef6f4,#faece8);
+    padding:70px 0;
+    text-align:center;
+}
+
+.ai-banner h1{
+    font-weight:700;
+    color:var(--dark);
+}
+
+.ai-banner p{
+    color:#666;
+    font-size:17px;
+}
+
+.upload-card{
+    background:white;
+    border-radius:15px;
+    padding:40px;
+    box-shadow:0 10px 25px rgba(0,0,0,.08);
+}
+
+.upload-box{
+    border:3px dashed #d7b7af;
+    border-radius:15px;
+    padding:50px;
+    text-align:center;
+    cursor:pointer;
+    transition:.3s;
+}
+
+.upload-box:hover{
+    background:#fcf7f6;
+}
+
+.upload-box img{
+    width:120px;
+    display:none;
+    margin:auto;
+    border-radius:10px;
+}
+
+.result-card{
+    background:white;
+    border-radius:15px;
+    padding:25px;
+    margin-bottom:20px;
+    box-shadow:0 5px 15px rgba(0,0,0,.08);
+}
+
+.result-card h5{
+    color:var(--primary);
+    font-weight:600;
+}
+
+.badge-item{
+    background:#f4d8d0;
+    color:#6d4d46;
+    padding:8px 15px;
+    border-radius:20px;
+    display:inline-block;
+    margin:5px;
+}
+
+.loader{
+    display:none;
+}
+
+.spinner-border{
+    width:4rem;
+    height:4rem;
+}
+
+.preview{
+    display:none;
+    text-align:center;
+}
+
+.preview img{
+    width:220px;
+    border-radius:12px;
+    margin-top:20px;
+}
+
+.section-title{
+    color:var(--primary);
+    font-weight:bold;
+}
+</style>
+
+<section class="ai-banner">
+<div class="container">
+
+<h1>
+<i class="fas fa-robot"></i>
+AI Embroidery Pattern Recognition
+</h1>
+
+<p>
+Upload an embroidery design or fabric image.
+Our AI analyzes the embroidery style, stitch type,
+fabric type, colors, and recommends materials,
+similar products, and tutorials.
+</p>
+
+</div>
+</section>
+
+<section class="py-5">
+
+<div class="container">
+
+<div class="row">
+
+<div class="col-lg-10 mx-auto">
+
+<div class="upload-card">
+
+<form method="POST" enctype="multipart/form-data">
+
+{% csrf_token %}
+
+<div class="upload-box" onclick="document.getElementById('image').click()">
+
+<i class="fas fa-cloud-upload-alt fa-4x mb-3 text-secondary"></i>
+
+<h4>Click or Drag & Drop Image</h4>
+
+<p class="text-muted">
+Supported formats:
+JPG, PNG, JPEG
+</p>
+
+<input
+type="file"
+name="image"
+id="image"
+accept="image/*"
+hidden
+onchange="previewImage(event)"
+>
+
+<div class="preview">
+
+<img id="preview">
+
+</div>
+
+</div>
+
+<div class="text-center mt-4">
+
+<button class="btn btn-lg btn-primary px-5">
+
+<i class="fas fa-magic"></i>
+
+Analyze with AI
+
+</button>
+
+</div>
+
+</form>
+
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+</section>
+
+<div class="loader text-center my-5">
+
+<div class="spinner-border text-danger"></div>
+
+<h5 class="mt-3">
+Analyzing embroidery pattern...
+</h5>
+
+<p>Please wait...</p>
+
+</div>
+
+{% if result %}
+
+<section class="pb-5">
+
+<div class="container">
+
+<h2 class="text-center mb-5 section-title">
+
+AI Analysis Result
+
+</h2>
+
+<div class="row">
+
+<div class="col-md-6">
+
+<div class="result-card">
+
+<h5>Embroidery Style</h5>
+
+<p>{{ result.style }}</p>
+
+</div>
+
+</div>
+
+<div class="col-md-6">
+
+<div class="result-card">
+
+<h5>Fabric Type</h5>
+
+<p>{{ result.fabric }}</p>
+
+</div>
+
+</div>
+
+<div class="col-md-6">
+
+<div class="result-card">
+
+<h5>Difficulty Level</h5>
+
+<p>{{ result.difficulty }}</p>
+
+</div>
+
+</div>
+
+<div class="col-md-6">
+
+<div class="result-card">
+
+<h5>Pattern Description</h5>
+
+<p>{{ result.pattern_description }}</p>
+
+</div>
+
+</div>
+
+<div class="col-md-12">
+
+<div class="result-card">
+
+<h5>Stitch Types</h5>
+
+{% for item in result.stitch_type %}
+
+<span class="badge-item">
+
+{{ item }}
+
+</span>
+
+{% endfor %}
+
+</div>
+
+</div>
+
+<div class="col-md-12">
+
+<div class="result-card">
+
+<h5>Dominant Colors</h5>
+
+{% for item in result.dominant_colors %}
+
+<span class="badge-item">
+
+{{ item }}
+
+</span>
+
+{% endfor %}
+
+</div>
+
+</div>
+
+<div class="col-md-12">
+
+<div class="result-card">
+
+<h5>Required Materials</h5>
+
+<ul>
+
+{% for item in result.materials %}
+
+<li>{{ item }}</li>
+
+{% endfor %}
+
+</ul>
+
+</div>
+
+</div>
+
+<div class="col-md-6">
+
+<div class="result-card">
+
+<h5>Recommended Products</h5>
+
+<ul>
+
+{% for item in result.recommended_products %}
+
+<li>{{ item }}</li>
+
+{% endfor %}
+
+</ul>
+
+</div>
+
+</div>
+
+<div class="col-md-6">
+
+<div class="result-card">
+
+<h5>Tutorial Recommendations</h5>
+
+<ul>
+
+{% for item in result.tutorial_keywords %}
+
+<li>{{ item }}</li>
+
+{% endfor %}
+
+</ul>
+
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+</section>
+
+{% endif %}
+
+<script>
+
+function previewImage(event){
+
+const preview=document.getElementById('preview');
+
+preview.src=URL.createObjectURL(event.target.files[0]);
+
+document.querySelector('.preview').style.display='block';
+
+}
+
+document.querySelector("form").addEventListener("submit",function(){
+
+document.querySelector(".loader").style.display="block";
+
+});
+
+</script>
+
+{% endblock %}
