@@ -1,0 +1,93 @@
+<script>
+(function () {
+  const form = document.getElementById("ai-form");
+  const input = document.getElementById("image");
+  const box = document.getElementById("upload-box");
+  const previewWrap = document.querySelector(".preview");
+  const preview = document.getElementById("preview");
+  const fileName = document.getElementById("file-name");
+  const loader = document.querySelector(".loader");
+  const button = document.getElementById("ai-submit");
+  const resultBox = document.getElementById("ai-result");
+  const errorBox = document.getElementById("ai-error");
+  const MAX_MB = 5;
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.classList.remove("d-none");
+    errorBox.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function showPreview(file) {
+    if (!file) return;
+    preview.src = URL.createObjectURL(file);
+    previewWrap.style.display = "block";
+    fileName.textContent = file.name;
+  }
+
+  // Click / choose
+  box.addEventListener("click", () => input.click());
+  input.addEventListener("change", () => showPreview(input.files[0]));
+
+  // Drag & drop
+  ["dragenter", "dragover"].forEach(ev => box.addEventListener(ev, e => {
+    e.preventDefault(); box.classList.add("dragover");
+  }));
+  ["dragleave", "drop"].forEach(ev => box.addEventListener(ev, e => {
+    e.preventDefault(); box.classList.remove("dragover");
+  }));
+  box.addEventListener("drop", e => {
+    if (e.dataTransfer.files.length) {
+      input.files = e.dataTransfer.files;
+      showPreview(input.files[0]);
+    }
+  });
+
+  // Submit with fetch (no page reload)
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errorBox.classList.add("d-none");
+
+    const file = input.files[0];
+    if (!file) return showError("Please choose an image first.");
+    if (!file.type.startsWith("image/")) return showError("Please choose an image file (JPG, PNG, WEBP).");
+    if (file.size > MAX_MB * 1024 * 1024) return showError(`Image is too large (max ${MAX_MB} MB).`);
+
+    loader.style.display = "block";
+    button.disabled = true;
+    resultBox.innerHTML = "";
+    loader.scrollIntoView({ behavior: "smooth", block: "center" });
+
+    try {
+      const res = await fetch(form.action || window.location.href, {
+        method: "POST",
+        body: new FormData(form),
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      });
+      const data = await res.json();
+      if (data.ok) {
+        resultBox.innerHTML = data.html;
+        resultBox.scrollIntoView({ behavior: "smooth" });
+      } else {
+        showError(data.error || "Something went wrong. Please try again.");
+      }
+    } catch (err) {
+      showError("Could not reach the server. Please check your connection and try again.");
+    } finally {
+      loader.style.display = "none";
+      button.disabled = false;
+    }
+  });
+
+  // Step checklist progress (works for content loaded later via fetch)
+  document.addEventListener("change", (e) => {
+    if (!e.target.classList.contains("step-check")) return;
+    e.target.closest(".step-item").classList.toggle("done", e.target.checked);
+    const all = document.querySelectorAll(".step-check");
+    const done = document.querySelectorAll(".step-check:checked").length;
+    document.getElementById("steps-done").textContent = done;
+    document.getElementById("steps-progress").style.width = (all.length ? done / all.length * 100 : 0) + "%";
+    document.getElementById("steps-complete").classList.toggle("d-none", done !== all.length);
+  });
+})();
+</script>

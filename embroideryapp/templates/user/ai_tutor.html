@@ -1,375 +1,68 @@
-ai_tutor.htm{% extends 'user/user_index.html' %}
+{% extends 'user/user_index.html' %}
 {% load static %}
 
 {% block content %}
 
-<style>
-:root{
-    --primary:#a97c72;
-    --secondary:#f8efec;
-    --dark:#473a36;
-}
-
-.ai-banner{
-    background:linear-gradient(135deg,#fef6f4,#faece8);
-    padding:70px 0;
-    text-align:center;
-}
-
-.ai-banner h1{
-    font-weight:700;
-    color:var(--dark);
-}
-
-.ai-banner p{
-    color:#666;
-    font-size:17px;
-}
-
-.upload-card{
-    background:#fff;
-    padding:40px;
-    border-radius:15px;
-    box-shadow:0 10px 25px rgba(0,0,0,.08);
-}
-
-.upload-box{
-    border:3px dashed #d7b7af;
-    border-radius:15px;
-    padding:45px;
-    text-align:center;
-    cursor:pointer;
-    transition:.3s;
-}
-
-.upload-box:hover{
-    background:#fcf7f6;
-}
-
-.preview{
-    display:none;
-    margin-top:20px;
-}
-
-.preview img{
-    width:220px;
-    border-radius:10px;
-}
-
-.result-card{
-    background:#fff;
-    border-radius:15px;
-    padding:25px;
-    margin-bottom:20px;
-    box-shadow:0 5px 15px rgba(0,0,0,.08);
-}
-
-.result-card h5{
-    color:var(--primary);
-    font-weight:600;
-    margin-bottom:15px;
-}
-
-.badge-item{
-    display:inline-block;
-    background:#f4d8d0;
-    color:#6b4c46;
-    padding:8px 15px;
-    border-radius:20px;
-    margin:5px;
-}
-
-.loader{
-    display:none;
-}
-
-.section-title{
-    color:var(--primary);
-    font-weight:bold;
-}
-</style>
+{% include 'user/partials/ai_styles.html' %}
 
 <section class="ai-banner">
-
-<div class="container">
-
-<h1>
-<i class="fas fa-chalkboard-teacher"></i>
-AI Embroidery Tutor
-</h1>
-
-<p>
-Upload an embroidery image and let AI teach you how to recreate the design with step-by-step embroidery guidance.
-</p>
-
-</div>
-
+  <div class="container">
+    <h1><i class="fas fa-chalkboard-teacher"></i> AI Embroidery Tutor</h1>
+    <p>
+      Upload an embroidery image and get a personal lesson: materials, preparation,
+      step-by-step instructions you can tick off, a practice exercise and what to learn next.
+    </p>
+  </div>
 </section>
 
 <section class="py-5">
+  <div class="container">
+    <div class="row">
+      <div class="col-lg-10 mx-auto">
+        <div class="upload-card">
 
-<div class="container">
+          <form method="POST" enctype="multipart/form-data" id="ai-form" action="{% url 'ai_tutor' %}">
+            {% csrf_token %}
 
-<div class="row">
+            <input type="file" name="image" id="image" accept="image/jpeg,image/png,image/webp" hidden>
 
-<div class="col-lg-10 mx-auto">
+            <div class="upload-box" id="upload-box">
+              <i class="fas fa-upload fa-4x text-secondary mb-3"></i>
+              <h4>Click or drag &amp; drop an embroidery image</h4>
+              <p class="text-muted mb-0">JPG, PNG or WEBP &middot; max 5 MB</p>
+              <div class="preview">
+                <img id="preview" alt="Preview">
+                <div class="file-name" id="file-name"></div>
+              </div>
+            </div>
 
-<div class="upload-card">
+            <div id="ai-error" class="alert alert-danger mt-3 {% if not error %}d-none{% endif %}">{{ error }}</div>
 
-<form method="POST" enctype="multipart/form-data">
+            <div class="text-center mt-4">
+              <button class="btn btn-lg btn-ai px-5" id="ai-submit" type="submit">
+                <i class="fas fa-robot"></i> Start Learning
+              </button>
+            </div>
+          </form>
 
-{% csrf_token %}
-
-
-<div class="upload-box" onclick="document.getElementById('image').click()">
-
-<i class="fas fa-upload fa-4x text-secondary mb-3"></i>
-
-<h4>Upload Embroidery Image</h4>
-
-<p>Select a JPG, PNG or JPEG file.</p>
-
-<input
-type="file"
-name="image"
-id="image"
-accept="image/*"
-hidden
-onchange="previewImage(event)"
->
-
-<div class="preview">
-
-<img id="preview">
-
-</div>
-
-</div>
-
-<div class="text-center mt-4">
-
-<button class="btn btn-primary btn-lg px-5">
-
-<i class="fas fa-robot"></i>
-
-Start Learning
-
-</button>
-
-</div>
-
-</form>
-
-</div>
-
-</div>
-
-</div>
-
-</div>
-
+        </div>
+      </div>
+    </div>
+  </div>
 </section>
 
 <div class="loader text-center my-5">
-
-<div class="spinner-border text-danger"></div>
-
-<h5 class="mt-3">
-
-Preparing your AI lesson...
-
-</h5>
-
+  <div class="spinner-border text-danger"></div>
+  <h5 class="mt-3">Preparing your AI lesson...</h5>
+  <p class="tip">Writing step-by-step instructions — this usually takes 10–20 seconds.</p>
 </div>
 
-{% if result %}
-
-<section class="pb-5">
-
-<div class="container">
-
-<h2 class="text-center mb-5 section-title">
-
-AI Learning Guide
-
-</h2>
-
-<div class="row">
-
-<div class="col-md-6">
-
-<div class="result-card">
-
-<h5>Stitch Name</h5>
-
-<p>{{ result.stitch_name }}</p>
-
+<div id="ai-result">
+  {% if result %}
+    {% include 'user/partials/ai_tutor_result.html' %}
+  {% endif %}
 </div>
 
-</div>
-
-<div class="col-md-6">
-
-<div class="result-card">
-
-<h5>Difficulty Level</h5>
-
-<p>{{ result.difficulty }}</p>
-
-</div>
-
-</div>
-
-<div class="col-md-6">
-
-<div class="result-card">
-
-<h5>Estimated Time</h5>
-
-<p>{{ result.estimated_time }}</p>
-
-</div>
-
-</div>
-
-<div class="col-md-6">
-
-<div class="result-card">
-
-<h5>Suitable Fabric</h5>
-
-<p>{{ result.fabric }}</p>
-
-</div>
-
-</div>
-
-<div class="col-md-6">
-
-<div class="result-card">
-
-<h5>Needle Type</h5>
-
-<p>{{ result.needle_type }}</p>
-
-</div>
-
-</div>
-
-<div class="col-md-6">
-
-<div class="result-card">
-
-<h5>Thread Type</h5>
-
-<p>{{ result.thread_type }}</p>
-
-</div>
-
-</div>
-
-<div class="col-md-12">
-
-<div class="result-card">
-
-<h5>Required Materials</h5>
-
-{% for item in result.materials %}
-
-<span class="badge-item">{{ item }}</span>
-
-{% endfor %}
-
-</div>
-
-</div>
-
-<div class="col-md-12">
-
-<div class="result-card">
-
-<h5>Step-by-Step Instructions</h5>
-
-<ol>
-
-{% for step in result.steps %}
-
-<li>{{ step }}</li>
-
-{% endfor %}
-
-</ol>
-
-</div>
-
-</div>
-
-<div class="col-md-6">
-
-<div class="result-card">
-
-<h5>Tips</h5>
-
-<ul>
-
-{% for tip in result.tips %}
-
-<li>{{ tip }}</li>
-
-{% endfor %}
-
-</ul>
-
-</div>
-
-</div>
-
-<div class="col-md-6">
-
-<div class="result-card">
-
-<h5>Common Mistakes</h5>
-
-<ul>
-
-{% for mistake in result.common_mistakes %}
-
-<li>{{ mistake }}</li>
-
-{% endfor %}
-
-</ul>
-
-</div>
-
-</div>
-
-</div>
-
-</div>
-
-</section>
-
-{% endif %}
-
-<script>
-
-function previewImage(event){
-
-const preview=document.getElementById("preview");
-
-preview.src=URL.createObjectURL(event.target.files[0]);
-
-document.querySelector(".preview").style.display="block";
-
-}
-
-document.querySelector("form").addEventListener("submit",function(){
-
-document.querySelector(".loader").style.display="block";
-
-});
-
-</script>
+{% include 'user/partials/ai_scripts.html' %}
 
 {% endblock %}

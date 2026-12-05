@@ -1059,54 +1059,166 @@ def edit_profile(request):
     return render(request, 'user/edit_profile.html', {'user': user})
 
 
-def ai_pattern(request):
-    return render(request,"user/ai_pattern.html")
+# ---------------------------------------------------- AI Module ---------------------------------------------------- #
+import os
 
-from .utils import analyze_embroidery
+from PIL import Image as PILImage
+from django.conf import settings
 from django.core.files.storage import FileSystemStorage
+from django.db.models import Q
+from django.template.loader import render_to_string
+
+from .utils import analyze_embroidery, embroidery_tutor
+
+AI_UPLOAD_DIR = "ai_uploads"
+AI_MAX_UPLOAD_MB = 5
+AI_ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp"}
+# Generic words that would match almost everything in the shop
+AI_STOPWORDS = {
+    "stitch", "stitches", "embroidery", "embroidered", "design", "pattern", "the",
+    "and", "with", "for", "thread", "needle", "fabric", "hand", "work", "style",
+}
 
 
-def ai_pattern(request):
-
-    result = None
-
-    if request.method == "POST":
-
-        image = request.FILES["image"]
-
-        fs = FileSystemStorage()
-
-        filename = fs.save(image.name, image)
-
-        path = fs.path(filename)
-
-        result = analyze_embroidery(path)
-
-    return render(
-        request,
-        "user/ai_pattern.html",
-        {"result": result}
+def _ai_storage():
+    return FileSystemStorage(
+        location=os.path.join(settings.MEDIA_ROOT, AI_UPLOAD_DIR),
+        base_url=f"{settings.MEDIA_URL}{AI_UPLOAD_DIR}/",
     )
 
-from .utils import embroidery_tutor
-from django.core.files.storage import FileSystemStorage
 
-def ai_tutor(request):
+def _save_ai_image(request):
+    """
+    Validate and save the uploaded image.
+    Re-uses the last uploaded image when the form sends use_last=1
+    (lets the user jump from Pattern Recognition to Tutor without re-uploading).
+    Returns (path, url, error).
+    """
+    fs = _ai_storage()
+    upload = request.FILES.get("image")
 
-    result = None
+    if not upload:
+        last = request.session.get("ai_last_image")
+        if request.POST.get("use_last") and last and fs.exists(last):
+            return fs.path(last), fs.url(last), None
+        return None, None, "Please choose an image to upload."
+
+    ext = os.path.splitext(upload.name)[1].lower()
+    if ext not in AI_ALLOWED_EXT:
+        return None, None, "Only JPG, PNG or WEBP images are allowed."
+    if upload.size > AI_MAX_UPLOAD_MB * 1024 * 1024:
+        return None, None, f"Image is too large (max {AI_MAX_UPLOAD_MB} MB)."
+
+    try:
+        PILImage.open(upload).verify()
+        upload.seek(0)
+    except Exception:
+        return None, None, "The file is not a valid image."
+
+    filename = fs.save(f"{uuid.uuid4().hex}{ext}", upload)
+    request.session["ai_last_image"] = filename
+    return fs.path(filename), fs.url(filename), None
+
+
+def _keywords_from(result, *fields):
+    """Collect single, meaningful lowercase words from the AI result fields."""
+    words = set()
+    for field in fields:
+        value = result.get(field) or []
+        if isinstance(value, str):
+            value = [value]
+        for item in value:
+            if isinstance(item, dict):
+                item = item.get("name", "")
+            for word in re.findall(r"[a-zA-Z]+", str(item).lower()):
+                if len(word) > 2 and word not in AI_STOPWORDS:
+                    words.add(word)
+    return words
+
+
+def _rank_matches(queryset, words, fields, limit):
+    """Return the objects that match the most keywords."""
+    if not words:
+        return []
+    q = Q()
+    for w in words:
+        for f in fields:
+            q |= Q(**{f"{f}__icontains": w})
+    scored = []
+    for obj in queryset.filter(q).distinct()[:100]:
+        text = " ".join(str(getattr(obj, f, "") or "") for f in fields).lower()
+        score = sum(1 for w in words if w in text)
+        scored.append((score, obj))
+    scored.sort(key=lambda s: s[0], reverse=True)
+    return [obj for _, obj in scored[:limit]]
+
+
+def _ai_response(request, template, partial, context):
+    """Return JSON (for fetch/AJAX) or a full page render (normal form post)."""
+    if request.headers.get("x-requested-with") == "XMLHttpRequest":
+        if context.get("error"):
+            return JsonResponse({"ok": False, "error": context["error"]}, status=400)
+        html = render_to_string(partial, context, request=request)
+        return JsonResponse({"ok": True, "html": html})
+    return render(request, template, context)
+
+
+def ai_pattern(request):
+    context = {"result": None, "error": None, "image_url": None}
 
     if request.method == "POST":
+        path, url, error = _save_ai_image(request)
+        if error:
+            context["error"] = error
+        else:
+            result = analyze_embroidery(path)
+            context["image_url"] = url
+            if result.get("error"):
+                context["error"] = result["error"]
+            else:
+                context["result"] = result
+                words = _keywords_from(
+                    result, "search_keywords", "style", "stitch_type", "motifs", "fabric"
+                )
+                context["matched_products"] = _rank_matches(
+                    Products.objects.filter(stock__gt=0), words, ["name", "description"], 6
+                )
+                context["matched_videos"] = _rank_matches(
+                    Video.objects.all(), words, ["title", "description"], 4
+                )
 
-        image = request.FILES["image"]
+    return _ai_response(
+        request, "user/ai_pattern.html", "user/partials/ai_pattern_result.html", context
+    )
 
-        fs = FileSystemStorage()
 
-        filename = fs.save(image.name, image)
+def ai_tutor(request):
+    context = {"result": None, "error": None, "image_url": None}
 
-        path = fs.path(filename)
+    if request.method == "POST":
+        path, url, error = _save_ai_image(request)
+        if error:
+            context["error"] = error
+        else:
+            result = embroidery_tutor(path)
+            context["image_url"] = url
+            if result.get("error"):
+                context["error"] = result["error"]
+            else:
+                context["result"] = result
+                words = _keywords_from(
+                    result, "search_keywords", "stitch_name", "other_stitches"
+                )
+                context["matched_videos"] = _rank_matches(
+                    Video.objects.all(), words, ["title", "description"], 4
+                )
+                context["matched_products"] = _rank_matches(
+                    Products.objects.filter(stock__gt=0),
+                    _keywords_from(result, "materials", "thread_type", "fabric"),
+                    ["name", "description"],
+                    4,
+                )
 
-        result = embroidery_tutor(path)
-
-    return render(request,
-                  "user/ai_tutor.html",
-                  {"result": result})
+    return _ai_response(
+        request, "user/ai_tutor.html", "user/partials/ai_tutor_result.html", context
+    )

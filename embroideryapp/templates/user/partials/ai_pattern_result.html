@@ -1,0 +1,146 @@
+<section class="pb-5" id="result-section">
+<div class="container">
+
+<h2 class="text-center mb-4 section-title">AI Analysis Result</h2>
+
+{% if not result.is_embroidery %}
+<div class="alert alert-warning text-center">
+  <i class="fas fa-exclamation-triangle"></i>
+  This image doesn't look like embroidery. Try a clear, close-up photo of the stitched design.
+</div>
+{% endif %}
+
+<div class="row">
+
+  <!-- Summary -->
+  <div class="col-md-4">
+    <div class="result-card text-center">
+      {% if image_url %}<img src="{{ image_url }}" class="result-image mb-3" alt="Uploaded embroidery">{% endif %}
+      {% if result.confidence %}
+        <span class="confidence confidence-{{ result.confidence|lower }}">Confidence: {{ result.confidence }}</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-md-8">
+    <div class="result-card">
+      <div class="row">
+        <div class="col-sm-6 mb-3"><h5>Embroidery Style</h5><p class="lead mb-0">{{ result.style }}</p></div>
+        <div class="col-sm-6 mb-3"><h5>Origin</h5><p class="mb-0">{{ result.origin|default:"—" }}</p></div>
+        <div class="col-sm-6 mb-3"><h5>Fabric Type</h5><p class="mb-0">{{ result.fabric|default:"—" }}</p></div>
+        <div class="col-sm-6 mb-3"><h5>Difficulty Level</h5>
+          <span class="level level-{{ result.difficulty|lower }}">{{ result.difficulty|default:"—" }}</span>
+        </div>
+      </div>
+      <h5>Pattern Description</h5>
+      <p class="mb-2">{{ result.pattern_description }}</p>
+      {% for m in result.motifs %}<span class="badge-item">{{ m }}</span>{% endfor %}
+    </div>
+  </div>
+
+  <!-- Stitches -->
+  <div class="col-md-6">
+    <div class="result-card">
+      <h5><i class="fas fa-stream"></i> Identified Stitches</h5>
+      {% if result.identified_stitches %}
+        <ul class="list-unstyled mb-0">
+        {% for s in result.identified_stitches %}
+          {% if s.where_used %}
+            <li class="mb-2"><strong>{{ s.name }}</strong><br><small class="text-muted">{{ s.where_used }}</small></li>
+          {% else %}
+            <li class="mb-2"><strong>{{ s }}</strong></li>
+          {% endif %}
+        {% endfor %}
+        </ul>
+      {% else %}
+        {% for item in result.stitch_type %}<span class="badge-item">{{ item }}</span>{% endfor %}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Colors -->
+  <div class="col-md-6">
+    <div class="result-card">
+      <h5><i class="fas fa-palette"></i> Dominant Colors</h5>
+      {% for c in result.dominant_colors %}
+        {% if c.hex %}
+          <span class="color-chip"><span class="swatch" style="background:{{ c.hex }}"></span>{{ c.name }} <small class="text-muted">{{ c.hex }}</small></span>
+        {% else %}
+          <span class="badge-item">{{ c }}</span>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Materials -->
+  <div class="col-md-6">
+    <div class="result-card">
+      <h5><i class="fas fa-toolbox"></i> Required Materials</h5>
+      <ul class="mb-0">{% for item in result.materials %}<li>{{ item }}</li>{% endfor %}</ul>
+    </div>
+  </div>
+
+  <!-- Care -->
+  <div class="col-md-6">
+    <div class="result-card">
+      <h5><i class="fas fa-hand-holding-heart"></i> Care Tips</h5>
+      <ul class="mb-0">{% for item in result.care_tips %}<li>{{ item }}</li>{% empty %}<li>—</li>{% endfor %}</ul>
+    </div>
+  </div>
+
+  <!-- Matching products from the shop -->
+  <div class="col-md-12">
+    <div class="result-card">
+      <h5><i class="fas fa-store"></i> Similar Products in Our Shop</h5>
+      {% if matched_products %}
+        <div class="row">
+        {% for p in matched_products %}
+          <div class="col-6 col-md-4 col-lg-2 mb-3">
+            <a href="{% url 'product_detail' p.id %}" class="product-mini">
+              {% if p.image %}<img src="{{ p.image.url }}" alt="{{ p.name }}">{% else %}<div class="no-img"><i class="fas fa-image"></i></div>{% endif %}
+              <div class="p-name">{{ p.name }}</div>
+              <div class="p-price">₹{{ p.price }}</div>
+            </a>
+          </div>
+        {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted mb-2">No matching products in the shop yet. AI suggestions:</p>
+      {% endif %}
+      {% for item in result.recommended_products %}<span class="badge-item">{{ item }}</span>{% endfor %}
+    </div>
+  </div>
+
+  <!-- Tutorials -->
+  <div class="col-md-12">
+    <div class="result-card">
+      <h5><i class="fas fa-play-circle"></i> Learn This Design</h5>
+      {% if matched_videos %}
+        <div class="row">
+        {% for v in matched_videos %}
+          <div class="col-md-6 col-lg-3 mb-3">
+            <video src="{{ v.video_file.url }}" controls preload="metadata" class="w-100 rounded"></video>
+            <small class="d-block mt-1 fw-semibold">{{ v.title }}</small>
+          </div>
+        {% endfor %}
+        </div>
+      {% endif %}
+      <p class="text-muted mb-1">Search online for:</p>
+      {% for item in result.tutorial_keywords %}
+        <a class="badge-item text-decoration-none" target="_blank" rel="noopener"
+           href="https://www.youtube.com/results?search_query={{ item|urlencode }}">
+          <i class="fab fa-youtube"></i> {{ item }}
+        </a>
+      {% endfor %}
+
+      <form method="POST" action="{% url 'ai_tutor' %}" class="mt-3">
+        {% csrf_token %}
+        <input type="hidden" name="use_last" value="1">
+        <button class="btn btn-outline-primary"><i class="fas fa-chalkboard-teacher"></i> Teach me how to stitch this</button>
+      </form>
+    </div>
+  </div>
+
+</div>
+</div>
+</section>

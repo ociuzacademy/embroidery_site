@@ -1,0 +1,167 @@
+<section class="pb-5" id="result-section">
+<div class="container">
+
+<h2 class="text-center mb-4 section-title">AI Learning Guide</h2>
+
+{% if not result.is_embroidery %}
+<div class="alert alert-warning text-center">
+  <i class="fas fa-exclamation-triangle"></i>
+  This image doesn't look like embroidery. The lesson below may not be accurate.
+</div>
+{% endif %}
+
+<div class="row">
+
+  <div class="col-md-4">
+    <div class="result-card text-center">
+      {% if image_url %}<img src="{{ image_url }}" class="result-image mb-3" alt="Uploaded embroidery">{% endif %}
+      <h4 class="mb-1">{{ result.stitch_name }}</h4>
+      <span class="level level-{{ result.difficulty|lower }}">{{ result.difficulty|default:"—" }}</span>
+      {% if result.other_stitches %}
+        <div class="mt-2">{% for s in result.other_stitches %}<span class="badge-item">{{ s }}</span>{% endfor %}</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-md-8">
+    <div class="result-card">
+      <div class="row">
+        <div class="col-sm-6 mb-3"><h5><i class="far fa-clock"></i> Estimated Time</h5><p class="mb-0">{{ result.estimated_time|default:"—" }}</p></div>
+        <div class="col-sm-6 mb-3"><h5><i class="fas fa-scroll"></i> Suitable Fabric</h5><p class="mb-0">{{ result.fabric|default:"—" }}</p></div>
+        <div class="col-sm-6 mb-3"><h5><i class="fas fa-thumbtack"></i> Needle Type</h5><p class="mb-0">{{ result.needle_type|default:"—" }}</p></div>
+        <div class="col-sm-6 mb-3"><h5><i class="fas fa-spider"></i> Thread Type</h5><p class="mb-0">{{ result.thread_type|default:"—" }}</p></div>
+      </div>
+      <h5>Required Materials</h5>
+      {% for item in result.materials %}<span class="badge-item">{{ item }}</span>{% endfor %}
+    </div>
+  </div>
+
+  {% if result.preparation %}
+  <div class="col-md-12">
+    <div class="result-card">
+      <h5><i class="fas fa-clipboard-list"></i> Before You Start</h5>
+      <ul class="mb-0">{% for p in result.preparation %}<li>{{ p }}</li>{% endfor %}</ul>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Interactive steps -->
+  <div class="col-md-12">
+    <div class="result-card">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h5 class="mb-0"><i class="fas fa-list-ol"></i> Step-by-Step Instructions</h5>
+        <small class="text-muted"><span id="steps-done">0</span> / {{ result.steps|length }} done</small>
+      </div>
+      <div class="progress mb-3" style="height:8px">
+        <div class="progress-bar" id="steps-progress" style="width:0%;background:var(--primary)"></div>
+      </div>
+      <div id="steps-list">
+      {% for step in result.steps %}
+        <label class="step-item">
+          <input type="checkbox" class="step-check">
+          <span class="step-no">{{ forloop.counter }}</span>
+          <span>
+            {% if step.detail %}
+              <strong>{{ step.title }}</strong><br>{{ step.detail }}
+            {% else %}
+              {{ step }}
+            {% endif %}
+          </span>
+        </label>
+      {% endfor %}
+      </div>
+      <div class="alert alert-success mt-3 d-none" id="steps-complete">
+        <i class="fas fa-trophy"></i> Great job! You've completed all the steps.
+      </div>
+    </div>
+  </div>
+
+  {% if result.practice_exercise %}
+  <div class="col-md-12">
+    <div class="result-card practice">
+      <h5><i class="fas fa-dumbbell"></i> Practice Exercise</h5>
+      <p class="mb-0">{{ result.practice_exercise }}</p>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="col-md-6">
+    <div class="result-card">
+      <h5><i class="far fa-lightbulb"></i> Tips</h5>
+      <ul class="mb-0">{% for tip in result.tips %}<li>{{ tip }}</li>{% endfor %}</ul>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="result-card">
+      <h5><i class="fas fa-exclamation-circle"></i> Common Mistakes</h5>
+      <ul class="mb-0">
+      {% for m in result.common_mistakes %}
+        {% if m.fix %}
+          <li class="mb-2"><strong>{{ m.mistake }}</strong><br><small class="text-success"><i class="fas fa-check"></i> {{ m.fix }}</small></li>
+        {% else %}
+          <li>{{ m }}</li>
+        {% endif %}
+      {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  {% if result.next_skills %}
+  <div class="col-md-12">
+    <div class="result-card">
+      <h5><i class="fas fa-route"></i> What to Learn Next</h5>
+      {% for s in result.next_skills %}
+        <a class="badge-item text-decoration-none" target="_blank" rel="noopener"
+           href="https://www.youtube.com/results?search_query={{ s|urlencode }}+embroidery+tutorial">{{ s }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if matched_videos %}
+  <div class="col-md-12">
+    <div class="result-card">
+      <h5><i class="fas fa-play-circle"></i> Related Tutorial Videos</h5>
+      <div class="row">
+      {% for v in matched_videos %}
+        <div class="col-md-6 col-lg-3 mb-3">
+          <video src="{{ v.video_file.url }}" controls preload="metadata" class="w-100 rounded"></video>
+          <small class="d-block mt-1 fw-semibold">{{ v.title }}</small>
+        </div>
+      {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if matched_products %}
+  <div class="col-md-12">
+    <div class="result-card">
+      <h5><i class="fas fa-shopping-basket"></i> Get Your Materials</h5>
+      <div class="row">
+      {% for p in matched_products %}
+        <div class="col-6 col-md-3 mb-3">
+          <a href="{% url 'product_detail' p.id %}" class="product-mini">
+            {% if p.image %}<img src="{{ p.image.url }}" alt="{{ p.name }}">{% else %}<div class="no-img"><i class="fas fa-image"></i></div>{% endif %}
+            <div class="p-name">{{ p.name }}</div>
+            <div class="p-price">₹{{ p.price }}</div>
+          </a>
+        </div>
+      {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="col-md-12 text-center">
+    <form method="POST" action="{% url 'ai_pattern' %}">
+      {% csrf_token %}
+      <input type="hidden" name="use_last" value="1">
+      <button class="btn btn-outline-primary"><i class="fas fa-search"></i> Analyze this pattern &amp; find similar products</button>
+    </form>
+  </div>
+
+</div>
+</div>
+</section>
