@@ -1,11 +1,11 @@
 import json
 from PIL import Image
-import google.generativeai as genai
+from google import genai
 from django.conf import settings
 
-genai.configure(api_key=settings.GOOGLE_API_KEY)
+client = genai.Client(api_key=settings.GOOGLE_API_KEY)
 
-model = genai.GenerativeModel("gemini-2.5-flash")
+MODEL = "gemini-2.5-flash"
 
 
 def analyze_embroidery(image_path):
@@ -30,7 +30,7 @@ Respond ONLY with valid JSON.
 }
 """
 
-    response = model.generate_content([prompt, image])
+    response = client.models.generate_content(model=MODEL, contents=[prompt, image])
 
     text = response.text.strip()
 
@@ -82,7 +82,7 @@ Return ONLY valid JSON.
 }
 """
 
-    response = model.generate_content([prompt, image])
+    response = client.models.generate_content(model=MODEL, contents=[prompt, image])
 
     text = response.text.strip()
 
